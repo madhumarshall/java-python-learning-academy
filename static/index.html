@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Java + Python Learning Academy</title>
+  <link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+  <header>
+    <div>
+      <p class="eyebrow">COMMAND-LINE CONCEPTS • BROWSER EXPERIENCE</p>
+      <h1>Java + Python Learning Academy</h1>
+      <p class="subtitle">Fundamentals → concurrency → runtime → production practice → release timelines</p>
+    </div>
+    <button id="quit" class="danger">Quit</button>
+  </header>
+
+  <main>
+    <aside>
+      <label>Language
+        <select id="language">
+          <option value="java">Java</option>
+          <option value="python">Python</option>
+        </select>
+      </label>
+      <label>Group
+        <select id="group"></select>
+      </label>
+      <label>Search
+        <input id="search" type="search" placeholder="threads, streams, async…">
+      </label>
+      <div class="topic-list" id="topics"></div>
+      <div class="progress" id="progress"></div>
+    </aside>
+
+    <section class="lesson" id="lesson">
+      <div class="lesson-top">
+        <div>
+          <span class="pill" id="level"></span>
+          <span class="pill" id="version"></span>
+        </div>
+        <nav>
+          <button id="previous">← Back</button>
+          <button id="next">Next →</button>
+        </nav>
+      </div>
+      <p id="track" class="track"></p>
+      <h2 id="title">Choose a topic</h2>
+      <div class="columns">
+        <article>
+          <h3>What it is</h3>
+          <p id="summary"></p>
+        </article>
+        <article>
+          <h3>Why it matters</h3>
+          <p id="purpose"></p>
+        </article>
+      </div>
+      <div class="details">
+        <article>
+          <h3>Use it for</h3>
+          <ul id="uses"></ul>
+        </article>
+        <article>
+          <h3>Watch out for</h3>
+          <ul id="cautions"></ul>
+        </article>
+      </div>
+      <div class="code-head">
+        <h3>Complete example</h3>
+        <div>
+          <button id="copy">Copy</button>
+          <button id="run" class="primary">Run</button>
+        </div>
+      </div>
+      <pre><code id="code"></code></pre>
+      <section class="output">
+        <div class="output-head">
+          <strong>Program output</strong>
+          <span id="run-status"></span>
+        </div>
+        <pre id="output">Select Run to execute this catalog example.</pre>
+      </section>
+    </section>
+  </main>
+  <div id="toast" role="status"></div>
+  <script src="/static/app.js"></script>
+</body>
+</html>
