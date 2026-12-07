@@ -75,6 +75,11 @@ Ubuntu/WSL:
 
 ```bash
 python3 /mnt/c/Agents/javalearning/javaAndpythonlearning/runManually.py
+cd /mnt/c/Agents/javalearning/javaAndpythonlearning
+./runManually.py
+./runManuallyUi.sh
+# Permission-safe fallback:
+bash ./runManuallyUi.sh
 ```
 
 Menus provide:
