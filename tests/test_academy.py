@@ -13,7 +13,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
 from catalog import LearningCatalog
-from runtime_tools import execute_topic
+from runtime_tools import execute_topic, inspect_process_flags
 from web_server import AcademyServer
 
 
@@ -31,6 +31,10 @@ class LearningAcademyTests(unittest.TestCase):
         self.assertIn("Concurrency and Parallelism", self.catalog.groups("python"))
         self.assertIn("version-java-27", self.catalog.by_language["java"])
         self.assertIn("version-python-3-15", self.catalog.by_language["python"])
+        self.assertIn("Process-Level Flags", self.catalog.groups("java"))
+        self.assertIn("Process-Level Flags", self.catalog.groups("python"))
+        self.assertGreaterEqual(len(self.catalog.topics("java", "Process-Level Flags")), 10)
+        self.assertGreaterEqual(len(self.catalog.topics("python", "Process-Level Flags")), 10)
         for item in [*java, *python]:
             with self.subTest(language=item.language, topic=item.id):
                 self.assertTrue(item.summary)
@@ -38,6 +42,8 @@ class LearningAcademyTests(unittest.TestCase):
                 self.assertTrue(item.use_cases)
                 self.assertTrue(item.cautions)
                 self.assertGreater(len(item.example.splitlines()), 2)
+                if item.group == "Process-Level Flags":
+                    self.assertTrue(item.process_commands)
 
     def test_all_python_examples_execute(self) -> None:
         for item in self.catalog.topics("python"):
@@ -89,6 +95,15 @@ class LearningAcademyTests(unittest.TestCase):
         self.assertEqual(0, shown.returncode, shown.stderr)
         self.assertIn("one complete", shown.stdout)
 
+    def test_process_flags_are_discovered_from_the_installed_runtime(self) -> None:
+        java = inspect_process_flags("java")
+        python = inspect_process_flags("python")
+        self.assertTrue(java["ok"] or not shutil.which("java"))
+        self.assertTrue(python["ok"])
+        if shutil.which("java"):
+            self.assertTrue(any(section["command"].endswith("-X") for section in java["sections"]))
+        self.assertTrue(any("-X help" in section["command"] for section in python["sections"]))
+
     def test_browser_catalog_and_execution_api(self) -> None:
         server = AcademyServer(("127.0.0.1", 0))
         thread = threading.Thread(target=server.serve_forever, daemon=True)
@@ -100,6 +115,13 @@ class LearningAcademyTests(unittest.TestCase):
                 self.assertIn("Java + Python Learning Academy", response.read().decode())
             with urllib.request.urlopen(base + "/api/catalog", timeout=5) as response:
                 catalog = json.loads(response.read())
+                self.assertEqual(
+                    {(item["language"], item["id"]) for item in catalog},
+                    {
+                        (item.language, item.id)
+                        for item in self.catalog.all_topics
+                    },
+                )
                 self.assertTrue(any(item["language"] == "java" for item in catalog))
                 self.assertTrue(any(item["language"] == "python" for item in catalog))
             request = urllib.request.Request(
@@ -112,10 +134,27 @@ class LearningAcademyTests(unittest.TestCase):
                 result = json.loads(response.read())
                 self.assertTrue(result["ok"], result["stderr"])
                 self.assertIn("Ada", result["stdout"])
+            inspect_request = urllib.request.Request(
+                base + "/api/inspect-flags",
+                data=json.dumps({"language": "python"}).encode(),
+                headers={"Content-Type": "application/json"},
+                method="POST",
+            )
+            with urllib.request.urlopen(inspect_request, timeout=30) as response:
+                inspection = json.loads(response.read())
+                self.assertTrue(inspection["ok"])
+                self.assertTrue(any("-X help" in section["command"] for section in inspection["sections"]))
         finally:
             server.shutdown()
             server.server_close()
             thread.join(timeout=5)
+
+    def test_browser_launcher_files_share_the_existing_entry_point(self) -> None:
+        python_launcher = (ROOT / "runManuallyUi.py").read_text(encoding="utf-8")
+        shell_launcher = (ROOT / "runManuallyUi.sh").read_text(encoding="utf-8")
+        self.assertIn("AcademyServer", python_launcher)
+        self.assertIn("runManuallyUi.py", shell_launcher)
+        self.assertIn('exec "$PYTHON"', shell_launcher)
 
 
 if __name__ == "__main__":

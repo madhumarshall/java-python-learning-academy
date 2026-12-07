@@ -54,6 +54,10 @@ function renderLesson() {
   byId("cautions").replaceChildren(...topic.cautions.map(text => {
     const li = document.createElement("li"); li.textContent = text; return li;
   }));
+  byId("commands").textContent = topic.processCommands.length
+    ? topic.processCommands.map(command => `$ ${command}`).join("\n")
+    : "This topic has no process-level command switches. Select a Process-Level Flags topic.";
+  byId("copy-commands").disabled = !topic.processCommands.length;
   byId("code").textContent = topic.example;
   byId("previous").disabled = state.index === 0;
   byId("next").disabled = state.index >= state.topics.length - 1;
@@ -95,6 +99,35 @@ byId("copy").onclick = async () => {
   if (!topic) return;
   await navigator.clipboard.writeText(topic.example);
   toast("Code copied");
+};
+byId("copy-commands").onclick = async () => {
+  const topic = state.topics[state.index];
+  if (!topic || !topic.processCommands.length) return;
+  await navigator.clipboard.writeText(topic.processCommands.join("\n"));
+  toast("Process commands copied");
+};
+byId("inspect").onclick = async () => {
+  const topic = state.topics[state.index];
+  if (!topic) return;
+  byId("run-status").textContent = "Inspecting installed runtime…";
+  byId("inspect").disabled = true;
+  try {
+    const result = await request("/api/inspect-flags", {
+      method: "POST",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({language: topic.language})
+    });
+    const sections = result.sections.map(section =>
+      `$ ${section.command}\n${section.output || `(exit ${section.exitCode})`}`
+    );
+    byId("output").textContent = sections.join("\n\n") || result.error || "No option output.";
+    byId("run-status").textContent = result.ok ? "Inspection complete" : "Inspection unavailable";
+  } catch (error) {
+    byId("run-status").textContent = "Inspection failed";
+    byId("output").textContent = error.message;
+  } finally {
+    byId("inspect").disabled = false;
+  }
 };
 byId("run").onclick = async () => {
   const topic = state.topics[state.index];

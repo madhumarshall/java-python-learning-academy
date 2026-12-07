@@ -12,7 +12,7 @@ ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT))
 
 from catalog import LearningCatalog, Topic
-from runtime_tools import copy_text, execute_topic
+from runtime_tools import copy_text, execute_topic, inspect_process_flags
 
 BACK = "__back__"
 NEXT = "__next__"
@@ -85,6 +85,10 @@ class LearningApp:
         print(paint("\nCautions", "yellow", "bold") + ":")
         for value in topic.cautions:
             print("  - " + value)
+        if topic.process_commands:
+            print(paint("\nPROCESS-LEVEL COMMANDS", "cyan", "bold") + ":")
+            for command in topic.process_commands:
+                print("  " + command)
 
     def show_code(self, topic: Topic) -> None:
         self.understand(topic)
@@ -103,15 +107,26 @@ class LearningApp:
             print(paint("\nDIAGNOSTIC", "red", "bold"))
             print(result["stderr"])
 
+    def inspect_flags(self, language: str) -> None:
+        result = inspect_process_flags(language)
+        heading(f"Installed {language.upper()} process options")
+        for section in result["sections"]:
+            print(paint("\n$ " + section["command"], "cyan", "bold"))
+            print(section["output"])
+        if result["error"]:
+            print(paint(result["error"], "red"))
+
     def topic_screen(self, topic: Topic) -> str:
         while True:
             action = menu(
                 f"{topic.title} [{topic.language.upper()} {topic.introduced}]",
                 [
                     ("Understand: concept, usage and cautions", "understand"),
+                    ("Copy process-level commands", "copy-commands") if topic.process_commands else ("View process-level commands", "commands"),
                     ("View full code example", "code"),
                     ("Copy code example", "copy"),
                     ("Run code example", "run"),
+                    ("Inspect all flags on the installed runtime", "inspect"),
                     ("Next topic", NEXT),
                 ],
             )
@@ -123,8 +138,14 @@ class LearningApp:
                 self.show_code(topic)
             elif action == "copy":
                 print(copy_text(topic.example)["message"])
+            elif action == "copy-commands":
+                print(copy_text("\n".join(topic.process_commands))["message"])
+            elif action == "commands":
+                print("No process-specific commands for this topic.")
             elif action == "run":
                 self.run(topic)
+            elif action == "inspect":
+                self.inspect_flags(topic.language)
 
     def browse_group(self, language: str, group: str) -> str:
         topics = self.catalog.topics(language, group)
@@ -172,6 +193,18 @@ class LearningApp:
             return self.topic_screen(selected)
         return selected
 
+    def browse_process_flags(self) -> str:
+        language = menu(
+            "Process Flags and Interpreter Options",
+            [
+                ("JVM/JDK process flags and launch options", "java"),
+                ("Python interpreter and environment flags", "python"),
+            ],
+        )
+        if language in {BACK, QUIT}:
+            return language
+        return self.browse_group(language, "Process-Level Flags")
+
     def start(self) -> int:
         while True:
             selected = menu(
@@ -179,6 +212,7 @@ class LearningApp:
                 [
                     ("Java — fundamentals through advanced Java 27 topics", "java"),
                     ("Python — fundamentals through advanced Python 3.15 topics", "python"),
+                    ("Process flags — JVM and Python single/multiple application launch", "flags"),
                     ("Search all topics", "search"),
                 ],
                 back=False,
@@ -187,6 +221,9 @@ class LearningApp:
                 return 0
             if selected == "search":
                 if self.search() == QUIT:
+                    return 0
+            elif selected == "flags":
+                if self.browse_process_flags() == QUIT:
                     return 0
             elif self.browse_language(selected) == QUIT:
                 return 0
@@ -201,6 +238,7 @@ def arguments() -> argparse.ArgumentParser:
     parser.add_argument("--run", action="store_true")
     parser.add_argument("--copy", action="store_true")
     parser.add_argument("--doctor", action="store_true")
+    parser.add_argument("--inspect-flags", action="store_true")
     return parser
 
 
@@ -214,6 +252,12 @@ def main() -> int:
         print(f"Python runtime: {sys.version.split()[0]}")
         print(f"Java runtime: {shutil.which('java') or 'missing'}")
         print(f"Java compiler: {shutil.which('javac') or 'missing'}")
+        return 0
+    if args.inspect_flags:
+        if not args.language:
+            print("--inspect-flags requires --language", file=sys.stderr)
+            return 2
+        app.inspect_flags(args.language)
         return 0
     if args.list:
         if not args.language:

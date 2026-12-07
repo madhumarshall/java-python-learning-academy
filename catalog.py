@@ -17,6 +17,7 @@ class Topic:
     use_cases: tuple[str, ...]
     cautions: tuple[str, ...]
     example: str
+    process_commands: tuple[str, ...] = ()
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -31,6 +32,7 @@ class Topic:
             "useCases": list(self.use_cases),
             "cautions": list(self.cautions),
             "example": self.example,
+            "processCommands": list(self.process_commands),
         }
 
 
@@ -46,6 +48,7 @@ def topic(
     use_cases: Iterable[str],
     cautions: Iterable[str],
     example: str,
+    process_commands: Iterable[str] = (),
 ) -> Topic:
     return Topic(
         identifier,
@@ -59,6 +62,7 @@ def topic(
         tuple(use_cases),
         tuple(cautions),
         example.strip() + "\n",
+        tuple(process_commands),
     )
 
 
@@ -78,11 +82,12 @@ def java(
     introduced: str = "Java 1",
     uses: Iterable[str] = ("General application development",),
     cautions: Iterable[str] = ("Choose clarity before cleverness.",),
+    commands: Iterable[str] = (),
 ) -> None:
     JAVA.append(
         topic(
             "java", group, identifier, title, level, introduced, summary, purpose,
-            uses, cautions, example,
+            uses, cautions, example, commands,
         )
     )
 
@@ -99,11 +104,12 @@ def python(
     introduced: str = "Python 3",
     uses: Iterable[str] = ("General application development",),
     cautions: Iterable[str] = ("Prefer readable, explicit code.",),
+    commands: Iterable[str] = (),
 ) -> None:
     PYTHON.append(
         topic(
             "python", group, identifier, title, level, introduced, summary, purpose,
-            uses, cautions, example,
+            uses, cautions, example, commands,
         )
     )
 
@@ -809,6 +815,295 @@ for version, description in JAVA_VERSIONS.items():
     )
 
 
+java(
+    "Process-Level Flags", "jvm-discover-all-flags", "Discover every flag supported by this JVM",
+    "JVM option names and values are vendor, build and version specific; the installed java launcher is the authoritative inventory.",
+    "Inspect all standard help, extended options and HotSpot diagnostic-capable flags without guessing from another JDK.",
+    """public class Main {
+    public static void main(String[] args) {
+        System.out.println(System.getProperty("java.version"));
+        System.out.println(System.getProperty("java.vm.name"));
+    }
+}""",
+    level="advanced operations",
+    introduced="Java 8–27; exact output varies by vendor",
+    uses=("Auditing a deployed JDK", "Confirming an option before rollout"),
+    cautions=(
+        "-X and -XX options are not portable across all JVMs.",
+        "Diagnostic and experimental flags may require -XX:+UnlockDiagnosticVMOptions or -XX:+UnlockExperimentalVMOptions.",
+    ),
+    commands=(
+        "java -version",
+        "java --help",
+        "java --help-extra",
+        "java -X",
+        "java -XX:+PrintFlagsFinal -version",
+        "java -XX:+UnlockDiagnosticVMOptions -XX:+PrintFlagsFinal -version",
+        "jcmd <PID> VM.flags -all",
+    ),
+)
+java(
+    "Process-Level Flags", "jvm-heap-sizing", "Heap, stack and native sizing",
+    "Initial/maximum heap, thread stack, maximum RAM percentage and metaspace settings shape one JVM process.",
+    "Choose startup limits and leave room for code cache, threads, direct buffers and the operating system.",
+    """public class Main {
+    public static void main(String[] args) {
+        Runtime runtime = Runtime.getRuntime();
+        System.out.printf("max=%d free=%d%n", runtime.maxMemory(), runtime.freeMemory());
+    }
+}""",
+    level="advanced operations",
+    introduced="Java 8+; percentage/container options vary by release",
+    uses=("Single service sizing", "Container memory budgets", "Thread-heavy applications"),
+    cautions=(
+        "Do not give the heap all available container memory.",
+        "MaxRAMPercentage is a percentage of detected physical/container RAM, not a throughput guarantee.",
+    ),
+    commands=(
+        "java -Xms512m -Xmx2g -Xss512k -jar app.jar",
+        "java -XX:InitialRAMPercentage=25 -XX:MaxRAMPercentage=60 -jar app.jar",
+        "java -Xmx2g -XX:MaxMetaspaceSize=512m -jar app.jar",
+        "java -XshowSettings:vm -version",
+    ),
+)
+java(
+    "Process-Level Flags", "jvm-gc-options", "Garbage collectors and GC logging",
+    "GC selection and diagnostics control latency, throughput, memory use and production evidence.",
+    "Choose and verify a collector from workload measurements rather than a universal default.",
+    """public class Main {
+    public static void main(String[] args) {
+        System.out.println(String.join(", ", java.lang.management.ManagementFactory.getRuntimeMXBean().getInputArguments()));
+    }
+}""",
+    level="advanced operations",
+    introduced="G1 default since Java 9; ZGC/Shenandoah availability is release/build dependent",
+    uses=("Latency-sensitive services", "Batch throughput", "Production GC triage"),
+    cautions=(
+        "Use one GC selector at a time.",
+        "Tune only after measuring pause, allocation and CPU behavior.",
+    ),
+    commands=(
+        "java -XX:+UseG1GC -Xlog:gc*=info:file=gc.log:time,uptime,level,tags -jar app.jar",
+        "java -XX:+UseZGC -Xlog:gc*:file=zgc.log -jar app.jar",
+        "java -XX:+UseParallelGC -jar batch.jar",
+        "java -XX:+PrintFlagsFinal -version | findstr /I UseG1GC",
+    ),
+)
+java(
+    "Process-Level Flags", "jvm-classpath-modules", "Classpath, modules and encapsulation overrides",
+    "Classpath/module options control code loading; exports, opens and reads can adjust Java module boundaries.",
+    "Launch classpath or modular applications and diagnose inaccessible packages.",
+    """public class Main {
+    public static void main(String[] args) {
+        System.out.println(Main.class.getModule());
+    }
+}""",
+    level="advanced operations",
+    introduced="Classpath: Java 1; modules and related flags: Java 9+",
+    uses=("Service launch", "Plugin systems", "Framework reflection migration"),
+    cautions=(
+        "Prefer declared module-info dependencies over broad --add-opens settings.",
+        "Opening internal packages weakens encapsulation and should be temporary/documented.",
+    ),
+    commands=(
+        "java -cp 'lib/*:app.jar' com.example.Main",
+        "java -jar app.jar",
+        "java --module-path mods --module com.example.app/com.example.app.Main",
+        "java --add-opens java.base/java.lang=ALL-UNNAMED -jar app.jar",
+        "java --add-exports java.base/sun.nio.ch=ALL-UNNAMED -jar app.jar",
+    ),
+)
+java(
+    "Process-Level Flags", "jvm-diagnostics-crashes", "Crash, heap-dump and native-memory diagnostics",
+    "JVM diagnostic options capture evidence for OOM, native leaks and post-mortem analysis.",
+    "Collect actionable failure artifacts while controlling their size and destination.",
+    """public class Main {
+    public static void main(String[] args) {
+        System.out.println(System.getProperty("java.io.tmpdir"));
+    }
+}""",
+    level="advanced operations",
+    introduced="Java 8+; details vary by release",
+    uses=("Production OOM analysis", "Native memory review", "Crash incident response"),
+    cautions=(
+        "Heap dumps may contain sensitive data and consume large disk space.",
+        "Set permissions and retention before enabling automatic dumps.",
+    ),
+    commands=(
+        "java -XX:+HeapDumpOnOutOfMemoryError -XX:HeapDumpPath=./heapdump.hprof -jar app.jar",
+        "java -XX:+ExitOnOutOfMemoryError -XX:+CrashOnOutOfMemoryError -jar worker.jar",
+        "java -XX:NativeMemoryTracking=summary -jar app.jar",
+        "jcmd <PID> VM.native_memory summary",
+        "jcmd <PID> GC.heap_dump /secure/path/app.hprof",
+    ),
+)
+java(
+    "Process-Level Flags", "jvm-jfr-profiling", "JFR, JMX and runtime profiling",
+    "JDK Flight Recorder records allocation, CPU, locks, I/O and VM events with bounded overhead.",
+    "Profile a live process and correlate events with latency or resource anomalies.",
+    """public class Main {
+    public static void main(String[] args) throws Exception {
+        Thread.sleep(10);
+        System.out.println("Run with JFR to record VM activity.");
+    }
+}""",
+    level="advanced operations",
+    introduced="JFR is standard in Java 11+; options differ by JDK",
+    uses=("Production profiling", "Lock contention analysis", "Allocation diagnostics"),
+    cautions=(
+        "JFR files may contain operational metadata and method names.",
+        "Use remote JMX authentication/TLS or keep JMX bound to an approved management network.",
+    ),
+    commands=(
+        "java -XX:StartFlightRecording=filename=app.jfr,dumponexit=true,settings=profile -jar app.jar",
+        "jcmd <PID> JFR.start name=incident settings=profile",
+        "jcmd <PID> JFR.dump name=incident filename=incident.jfr",
+        "jcmd <PID> JFR.stop name=incident",
+    ),
+)
+java(
+    "Process-Level Flags", "jvm-system-properties", "System properties, assertions and environment flags",
+    "The launcher can pass Java properties and assertions independently from JVM-internal XX options.",
+    "Configure per-process values, feature flags and startup assertions.",
+    """public class Main {
+    public static void main(String[] args) {
+        System.out.println(System.getProperty("feature.enabled", "false"));
+        assert "prod".equals(System.getProperty("environment")) : "wrong environment";
+    }
+}""",
+    level="intermediate operations",
+    introduced="Java 1+",
+    uses=("Single-process configuration", "Environment feature flags", "Developer assertions"),
+    cautions=(
+        "Do not put passwords or tokens in process command lines.",
+        "System properties are visible to the process and often to process-list tooling.",
+    ),
+    commands=(
+        "java -Dfeature.enabled=true -Denvironment=prod -jar app.jar",
+        "java -ea:com.example... -jar app.jar",
+        "java -da -jar app.jar",
+        "java -Djava.io.tmpdir=/srv/app/tmp -jar app.jar",
+    ),
+)
+java(
+    "Process-Level Flags", "jvm-container-options", "Container and processor-awareness options",
+    "Modern JVMs detect container CPU and memory limits; explicit caps help test and control host usage.",
+    "Run multiple isolated JVMs on one host without each process assuming it owns the machine.",
+    """public class Main {
+    public static void main(String[] args) {
+        System.out.printf("processors=%d maxHeap=%d%n",
+            Runtime.getRuntime().availableProcessors(), Runtime.getRuntime().maxMemory());
+    }
+}""",
+    level="advanced operations",
+    introduced="Container awareness improved from Java 8u191 and Java 10+",
+    uses=("Kubernetes", "VM packs", "Multi-tenant hosts"),
+    cautions=(
+        "CPU quota and host CPU count affect active processor detection differently by JVM release.",
+        "Validate total memory across all JVM instances, native memory, OS and sidecars.",
+    ),
+    commands=(
+        "java -XX:ActiveProcessorCount=2 -XX:MaxRAMPercentage=55 -jar app.jar",
+        "java -XshowSettings:system -version",
+        "java -XX:+UseContainerSupport -version",
+        "jcmd <PID> VM.system_properties",
+    ),
+)
+java(
+    "Process-Level Flags", "jvm-preview-versioning", "Preview, incubator and source-release flags",
+    "Preview and incubator features require explicit launch switches and an exactly matching class-file/JDK version.",
+    "Experiment without accidentally enabling preview semantics in stable production code.",
+    """public class Main {
+    public static void main(String[] args) {
+        System.out.println("Preview code requires matching compile and runtime flags.");
+    }
+}""",
+    level="advanced operations",
+    introduced="Preview model: Java 12+; values change in every release",
+    uses=("Prototyping new Java features", "Evaluating syntax migrations"),
+    cautions=(
+        "--enable-preview is required at both compile and runtime.",
+        "Do not deploy preview class files across JDK feature releases.",
+    ),
+    commands=(
+        "javac --enable-preview --release 27 Preview.java",
+        "java --enable-preview Preview",
+        "java --source 27 --enable-preview Example.java",
+    ),
+)
+java(
+    "Process-Level Flags", "jvm-version-flags", "Java 8 to 27 option migration map",
+    "Launcher and -XX option sets evolved across releases; use stable launcher options and verify each JDK's flag inventory.",
+    "Create a controlled upgrade checklist for CI and production.",
+    """public class Main {
+    public static void main(String[] args) {
+        String version = System.getProperty("java.version");
+        System.out.println("Audit flags for " + version);
+    }
+}""",
+    level="version operations",
+    introduced="Java 8–27",
+    uses=("Java 8 to 11/17/21/25/27 migrations", "Flag deprecation review"),
+    cautions=(
+        "Removed options can fail JVM startup; never assume an -XX flag remains available.",
+        "Java 8: update-sensitive container and LTS vendor behavior; Java 9: modules; Java 11: no bundled Nashorn/JRE-era assumptions; Java 17/21/25 are common LTS baselines; 27 is current stable.",
+    ),
+    commands=(
+        "java -XX:+PrintFlagsFinal -version > java-current-flags.txt",
+        "java -Xlog:all=warning:file=jvm.log -version  # unified logging: Java 9+",
+        "java --enable-preview --source 27 Example.java       # only on matching JDK 27",
+        "jcmd <PID> VM.version",
+        "jcmd <PID> VM.command_line",
+    ),
+)
+java(
+    "Process-Level Flags", "jvm-single-app-launch", "Single-application process launch",
+    "A single JVM can keep its configuration explicit in a command, script or service unit with secrets excluded.",
+    "Build a reproducible production launch command.",
+    """public class Main {
+    public static void main(String[] args) {
+        System.out.println("One application, one explicitly configured JVM.");
+    }
+}""",
+    level="operations",
+    introduced="Java 8–27",
+    uses=("One Spring Boot or Quarkus service", "CLI application", "Worker process"),
+    cautions=(
+        "Prefer an environment/config mechanism for secrets, not command-line values.",
+        "JAVA_TOOL_OPTIONS applies globally and is echoed by the JVM; use it carefully.",
+    ),
+    commands=(
+        "java -server -Xms512m -Xmx2g -XX:MaxMetaspaceSize=512m -XX:+UseG1GC -XX:+HeapDumpOnOutOfMemoryError -Dspring.profiles.active=prod -jar app.jar",
+        "JAVA_TOOL_OPTIONS='-XshowSettings:vm' java -jar app.jar",
+        "JDK_JAVA_OPTIONS='-XX:ActiveProcessorCount=4' java -jar app.jar",
+    ),
+)
+java(
+    "Process-Level Flags", "jvm-multiple-apps", "Multiple Java applications on one host",
+    "Each JVM owns independent heap, metaspace, threads, caches and process limits, so aggregate capacity must be budgeted.",
+    "Run API, worker and scheduled JVMs with separate identities and guardrails.",
+    """public class Main {
+    public static void main(String[] args) {
+        System.out.printf("PID=%d%n", ProcessHandle.current().pid());
+    }
+}""",
+    level="advanced operations",
+    introduced="Java 8 ProcessHandle launch comparison; process management for all Java versions",
+    uses=("API + worker deployments", "Several apps on one VM", "Mixed test runtimes"),
+    cautions=(
+        "Do not copy one heap maximum to every process without subtracting native memory and OS needs.",
+        "Avoid globally setting JAVA_TOOL_OPTIONS when apps require different module, GC or memory settings.",
+    ),
+    commands=(
+        "java -Xms256m -Xmx768m -XX:ActiveProcessorCount=2 -jar api.jar",
+        "java -Xms1g -Xmx3g -XX:+UseZGC -jar worker.jar",
+        "jps -lv",
+        "jcmd <API_PID> VM.flags",
+        "jcmd <WORKER_PID> VM.flags",
+    ),
+)
+
+
 python(
     "Language and Runtime Basics", "python-platform", "Python, CPython and the interpreter",
     "Python source is parsed into bytecode and commonly executed by CPython, with alternative runtimes for other needs.",
@@ -1357,6 +1652,278 @@ print("Use the release note in the academy to compare availability.")""",
         uses=("Planning runtime upgrades", "Checking syntax and standard-library availability"),
         cautions=("Feature support is runtime-specific; verify third-party package compatibility.",),
     )
+
+
+python(
+    "Process-Level Flags", "python-discover-all-flags", "Discover every flag supported by this Python",
+    "The installed interpreter's own help is authoritative because -X options and help availability evolve by release and build.",
+    "Inventory standard command-line, environment and implementation-specific options for the exact deployed runtime.",
+    """import sys
+
+print(sys.version)
+print(getattr(sys, "_xoptions", {}))""",
+    level="advanced operations",
+    introduced="Python 3.8–3.15; exact options vary",
+    uses=("Auditing a Python image", "Confirming a flag before rollout"),
+    cautions=(
+        "Not every CPython -X option is present in PyPy or other interpreters.",
+        "Experimental xoptions may change or disappear.",
+    ),
+    commands=(
+        "python -h",
+        "python --help",
+        "python --help-env",
+        "python --help-xoptions",
+        "python -X help -c \"\"",
+        "python -VV",
+        "python -c \"import sys; print(sys._xoptions)\"",
+    ),
+)
+python(
+    "Process-Level Flags", "python-isolation-flags", "Isolation, site and path-control flags",
+    "Python can reduce environment, user-site and current-directory influence for a reproducible startup.",
+    "Create controlled scripts, services and container entry points.",
+    """import site
+import sys
+
+print("prefix", sys.prefix)
+print("site loaded", "site" in sys.modules)
+print("user site", site.ENABLE_USER_SITE)""",
+    level="advanced operations",
+    introduced="-I, -E, -s and -S vary from Python 3.2+; -P in Python 3.11",
+    uses=("Hardened service startup", "Untrusted working directories", "Reproducible tools"),
+    cautions=(
+        "Disabling site or PYTHONPATH can remove installed entry-point behavior.",
+        "-I is the strongest standard isolation mode and ignores several process-level environment inputs.",
+    ),
+    commands=(
+        "python -I app.py",
+        "python -E app.py",
+        "python -P app.py",
+        "python -s app.py",
+        "python -S app.py",
+        "python -I -m package.entrypoint",
+    ),
+)
+python(
+    "Process-Level Flags", "python-execution-flags", "Script, -m, -c, stdin and interactive flags",
+    "The launcher selects file, module, inline, stdin or interactive execution and can combine these with after-start inspection.",
+    "Start reusable entry points, one-off checks and debuggable processes.",
+    """import __main__
+
+print(getattr(__main__, "__file__", "<interactive>"))""",
+    level="operations",
+    uses=("Application entry point", "Diagnostics", "Shell pipelines", "Learning"),
+    cautions=(
+        "Inline -c payloads are visible to process inspection and difficult to audit at scale.",
+        "Prefer a module or script for production systems.",
+    ),
+    commands=(
+        "python app.py",
+        "python -m package.entrypoint",
+        "python -c \"print('diagnostic')\"",
+        "python -i app.py",
+        "printf 'print(42)\\n' | python -",
+        "python -q",
+    ),
+)
+python(
+    "Process-Level Flags", "python-optimization-bytecode", "Optimization and bytecode-cache flags",
+    "Optimization removes assertions/docstrings by degree; bytecode controls affect startup I/O and deployment artifacts.",
+    "Choose immutable image behavior and test whether optimizations are actually needed.",
+    """import sys
+
+print("debug", not bool(sys.flags.optimize), "optimize", sys.flags.optimize)""",
+    level="advanced operations",
+    introduced="Python 3",
+    uses=("Read-only containers", "Small CLI images", "Production packaging"),
+    cautions=(
+        "Never use assert as the only validation or authorization control.",
+        "-OO removes docstrings and can break tools that depend on them.",
+    ),
+    commands=(
+        "python -O app.py",
+        "python -OO app.py",
+        "python -B app.py",
+        "PYTHONDONTWRITEBYTECODE=1 python app.py",
+        "PYTHONPYCACHEPREFIX=/tmp/pycache python app.py",
+    ),
+)
+python(
+    "Process-Level Flags", "python-development-diagnostics", "Development, warnings and fault diagnostics",
+    "Development mode enables additional diagnostics; warnings and faulthandler improve failure visibility.",
+    "Surface resource warnings, unsafe encodings and low-level crashes during testing and controlled production triage.",
+    """import sys
+
+print("dev mode", sys.flags.dev_mode)
+print("warning options", sys.warnoptions)""",
+    level="advanced operations",
+    introduced="-X dev: Python 3.7; faulthandler and warning options vary",
+    uses=("CI diagnostics", "Pre-production validation", "Crash triage"),
+    cautions=(
+        "Warning output can become noisy; route and test it explicitly.",
+        "Development mode may alter runtime overhead and allocator behavior.",
+    ),
+    commands=(
+        "python -X dev app.py",
+        "python -X faulthandler app.py",
+        "python -W error app.py",
+        "python -W default::DeprecationWarning app.py",
+        "python -X warn_default_encoding=1 -X dev app.py",
+    ),
+)
+python(
+    "Process-Level Flags", "python-encoding-output", "Encoding, UTF-8 and unbuffered output",
+    "Text I/O encoding, locale coercion and buffering affect logs, pipes and containerized Unicode behavior.",
+    "Make process output predictable across shells and service platforms.",
+    """import sys
+
+print(sys.stdout.encoding, sys.flags.utf8_mode)""",
+    level="operations",
+    introduced="UTF-8 mode: Python 3.7+",
+    uses=("Structured logs", "Pipelines", "Unicode migration", "Containers"),
+    cautions=(
+        "Choose explicit UTF-8 at data boundaries rather than relying only on locale.",
+        "Unbuffered output can be useful for logs but adds write overhead.",
+    ),
+    commands=(
+        "python -u app.py",
+        "python -X utf8=1 app.py",
+        "PYTHONIOENCODING=utf-8 python app.py",
+        "PYTHONUTF8=1 python app.py",
+        "PYTHONCOERCECLOCALE=warn python app.py",
+    ),
+)
+python(
+    "Process-Level Flags", "python-import-diagnostics", "Import time, frozen modules and path diagnostics",
+    "Import startup switches expose module cost and control frozen-module/source selection.",
+    "Optimize startup and debug package shadowing or wrong-module loading.",
+    """import sys
+
+print(sys.path[:3])""",
+    level="advanced operations",
+    introduced="Modern -X import options vary by Python release",
+    uses=("CLI startup", "Lambda/serverless cold start", "Import shadowing diagnosis"),
+    cautions=(
+        "Changing frozen-module behavior can affect compatibility and startup timing.",
+        "Do not add untrusted directories to sys.path.",
+    ),
+    commands=(
+        "python -X importtime -c \"import json\"",
+        "python -X frozen_modules=off app.py",
+        "python -v app.py",
+        "python -vv app.py",
+        "python -X no_debug_ranges=1 app.py",
+    ),
+)
+python(
+    "Process-Level Flags", "python-concurrency-flags", "GIL, free-threading, CPU count and context flags",
+    "CPython 3.13+ builds can expose free-threaded behavior and CPU-count controls; exact support depends on the binary.",
+    "Validate CPU-bound thread scaling and extension compatibility before deployment.",
+    """import sysconfig
+
+print("GIL disabled by build:", bool(sysconfig.get_config_var("Py_GIL_DISABLED")))""",
+    level="advanced operations",
+    introduced="Python 3.13 experimental; officially supported free-threaded mode in 3.14+",
+    uses=("CPU-bound thread experiments", "Container CPU accounting", "Native extension migration"),
+    cautions=(
+        "The -X gil option exists only where the Python build supports it.",
+        "-X cpu_count changes perceived CPU count; use it to reflect deployment policy and test code assumptions.",
+    ),
+    commands=(
+        "python -X gil=0 app.py",
+        "PYTHON_GIL=0 python app.py",
+        "python -X cpu_count=4 -c \"import os; print(os.cpu_count())\"",
+        "python -X thread_inherit_context=0 app.py",
+    ),
+)
+python(
+    "Process-Level Flags", "python-resource-safety", "Integer conversion, hash and resource limits",
+    "Process flags can cap expensive conversions and shape deterministic hash behavior.",
+    "Protect input parsers and maintain reproducibility without hiding algorithmic issues.",
+    """import sys
+
+print(getattr(sys, "int_info"))""",
+    level="advanced operations",
+    introduced="int digit controls: Python 3.11+; hash controls vary historically",
+    uses=("Untrusted numeric input", "Stable test data", "API input validation"),
+    cautions=(
+        "Disabling digit conversion limits exposes CPU/DoS risk for huge integers.",
+        "Hash randomization protects collision attacks; fixed seeds are usually for diagnostics, not production.",
+    ),
+    commands=(
+        "python -X int_max_str_digits=4300 app.py",
+        "PYTHONINTMAXSTRDIGITS=4300 python app.py",
+        "PYTHONHASHSEED=0 python app.py",
+        "PYTHONHASHSEED=random python app.py",
+    ),
+)
+python(
+    "Process-Level Flags", "python-version-flags", "Python 3.8 to 3.15 option migration map",
+    "Interpreter flags and -X options evolved across releases; introspection prevents copying obsolete or unavailable startup behavior.",
+    "Upgrade entry points and diagnose syntax/package compatibility.",
+    """import sys
+
+print(sys.version.split()[0], sys._xoptions)""",
+    level="version operations",
+    introduced="Python 3.8–3.15",
+    uses=("Runtime migration", "Image upgrades", "Interpreter compatibility review"),
+    cautions=(
+        "Always inspect the exact minor version; Python 3.11/3.12/3.13/3.14/3.15 added or changed xoptions.",
+        "Environment variables and command-line flags have precedence; document both.",
+    ),
+    commands=(
+        "python3.8 -X help -c \"\"",
+        "python3.11 -X help -c \"\"",
+        "python3.13 -X gil=0 -X help -c \"\"",
+        "python3.14 -X help -c \"\"",
+        "python3.15 -X help -c \"\"",
+        "python -VV",
+    ),
+)
+python(
+    "Process-Level Flags", "python-single-app-launch", "Single-application interpreter launch",
+    "A single Python service combines isolation, warnings, output and worker settings into one reviewable entry point.",
+    "Launch API, worker or CLI processes reproducibly.",
+    """import os
+import sys
+
+print("PID", os.getpid(), "Python", sys.version.split()[0])""",
+    level="operations",
+    introduced="Python 3.8–3.15",
+    uses=("ASGI/WSGI service", "Worker", "Scheduled job", "CLI"),
+    cautions=(
+        "Keep credentials in the secret store, not command lines or committed environment files.",
+        "Set a warning policy and import behavior intentionally in CI and production.",
+    ),
+    commands=(
+        "python -I -X dev -W error -m package.entrypoint",
+        "python -I -P -X utf8=1 -X faulthandler -m uvicorn package.api:app",
+        "python -I -u -m worker",
+    ),
+)
+python(
+    "Process-Level Flags", "python-multiple-apps", "Multiple Python applications and workers on one host",
+    "Multiple interpreters have independent process memory, modules and environment; aggregate CPU, memory, file descriptors and child-worker counts must be budgeted.",
+    "Run API, worker and scheduler processes or multiple framework workers safely.",
+    """import os
+
+print("PID", os.getpid(), "parent", os.getppid())""",
+    level="advanced operations",
+    introduced="Python 3.8–3.15 process management",
+    uses=("API + worker + scheduler", "Gunicorn/Uvicorn workers", "Multi-tenant VM"),
+    cautions=(
+        "Multiplying Python processes multiplies import memory and native-library footprint.",
+        "Set per-role environment and verify the supervisor passes the intended Python flags to children.",
+    ),
+    commands=(
+        "python -I -u -m uvicorn package.api:app --workers 2",
+        "python -I -X faulthandler -m package.worker",
+        "python -I -m package.scheduler",
+        "ps -ef | grep '[p]ython'",
+        "python -c \"import os; print(os.getpid())\"",
+    ),
+)
 
 
 class LearningCatalog:

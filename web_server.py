@@ -9,7 +9,7 @@ from typing import Any
 from urllib.parse import urlparse
 
 from catalog import LearningCatalog
-from runtime_tools import execute_topic
+from runtime_tools import execute_topic, inspect_process_flags
 
 ROOT = Path(__file__).resolve().parent
 STATIC = ROOT / "static"
@@ -75,6 +75,13 @@ class AcademyHandler(BaseHTTPRequestHandler):
                 self._json(404, {"error": "Unknown topic."})
                 return
             self._json(200, execute_topic(topic))
+            return
+        if path == "/api/inspect-flags":
+            language = str(body.get("language", ""))
+            if language not in {"java", "python"}:
+                self._json(400, {"error": "language must be java or python"})
+                return
+            self._json(200, inspect_process_flags(language))
             return
         if path == "/api/quit":
             self.server.shutdown_requested.set()

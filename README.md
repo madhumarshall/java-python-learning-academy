@@ -21,6 +21,9 @@ Java:
 - HTTP, modules, build tools, tests, logging and observability
 - GC, JFR/profiling and secure coding
 - Version guide for Java 8 through Java 27
+- JVM process flags from Java 8 through Java 27, including single/multiple
+  application launch, memory, GC, modules, diagnostics, JFR, containers and
+  installed-runtime flag discovery
 
 Python:
 
@@ -34,6 +37,9 @@ Python:
 - Modules, packaging, HTTP, tests, logging and observability
 - Profiling, memory, garbage collection and security
 - Version guide for Python 3.8 through Python 3.15
+- Python interpreter flags from Python 3.8 through 3.15, including isolation,
+  execution, optimization, diagnostics, encoding, imports, free-threading,
+  single/multiple app launch and installed-runtime flag discovery
 
 The curriculum is broad rather than an exhaustive copy of every API. Feature
 availability is tied to the version shown on the topic. Release information is
@@ -48,6 +54,8 @@ Version reference pages:
   `https://openjdk.org/projects/jdk/27/`
 - Python: `https://docs.python.org/3.14/whatsnew/3.14.html`,
   `https://docs.python.org/3.15/whatsnew/3.15.html`
+- Java command reference: `https://docs.oracle.com/en/java/javase/27/docs/specs/man/java.html`
+- Python command line: `https://docs.python.org/3.15/using/cmdline.html`
 
 ## Command-line academy
 
@@ -79,6 +87,19 @@ Menus provide:
 
 Search is available from the main menu.
 
+The main menu also has **Process flags** as a direct option. It separates:
+
+- JVM launch flags and `-XX` controls
+- Python command-line/environment `-X` controls
+- one application versus several applications on one host
+- memory, GC, modules, diagnostics, CPU, container and secret-handling guidance
+- exact installed-runtime discovery with `java -X`, `PrintFlagsFinal`,
+  `python -h`, `python --help-env`, and `python -X help`
+
+Because JVM flags differ by vendor/build and Python `-X` options differ by
+interpreter release, the academy includes curated production examples and lets
+you inspect the authoritative option inventory from the current machine.
+
 Direct commands:
 
 ```powershell
@@ -87,6 +108,8 @@ python C:\Agents\javalearning\javaAndpythonlearning\runManually.py --language ja
 python C:\Agents\javalearning\javaAndpythonlearning\runManually.py --language python --topic asyncio --run
 python C:\Agents\javalearning\javaAndpythonlearning\runManually.py --language python --topic decorators --copy
 python C:\Agents\javalearning\javaAndpythonlearning\runManually.py --doctor
+python C:\Agents\javalearning\javaAndpythonlearning\runManually.py --language java --inspect-flags
+python C:\Agents\javalearning\javaAndpythonlearning\runManually.py --language python --inspect-flags
 ```
 
 Examples execute only from the built-in catalog. Java execution requires JDK
@@ -116,13 +139,18 @@ Git Bash:
 
 ```bash
 python /c/Agents/javalearning/javaAndpythonlearning/runManuallyUi.py --browser chrome
+./runManuallyUi.sh --browser chrome
 ```
 
 Ubuntu/WSL:
 
 ```bash
 python3 /mnt/c/Agents/javalearning/javaAndpythonlearning/runManuallyUi.py --browser firefox
+./runManuallyUi.sh --browser firefox
 ```
+
+`runManuallyUi.sh` deliberately invokes `runManuallyUi.py` through Python so it
+does not depend on executing a Python script as an operating-system command.
 
 The local server uses `127.0.0.1:8765` by default. In the browser:
 
@@ -131,6 +159,8 @@ The local server uses `127.0.0.1:8765` by default. In the browser:
 - search topics
 - use Previous/Next
 - copy the complete example
+- copy process-level command blocks
+- inspect all options exposed by the installed Java/Python runtime
 - execute the example and view stdout/stderr
 - select Quit to stop the server
 
@@ -138,6 +168,12 @@ Choose another port or prevent automatic browser launch:
 
 ```powershell
 python C:\Agents\javalearning\javaAndpythonlearning\runManuallyUi.py --port 0 --no-browser
+```
+
+From Git Bash, the equivalent safe no-browser startup check is:
+
+```bash
+./runManuallyUi.sh --port 0 --no-browser
 ```
 
 ## Tests

@@ -49,6 +49,76 @@ def execute_topic(topic: Topic) -> dict[str, Any]:
     return _run_java(topic.example)
 
 
+def inspect_process_flags(language: str) -> dict[str, Any]:
+    if language == "python":
+        commands = [
+            [sys.executable, "-h"],
+            [sys.executable, "--help-env"],
+            [sys.executable, "--help-xoptions"],
+            [sys.executable, "-X", "help", "-c", ""],
+            [sys.executable, "-VV"],
+        ]
+    elif language == "java":
+        java = shutil.which("java")
+        if not java:
+            return {
+                "ok": False,
+                "language": "java",
+                "sections": [],
+                "error": "java was not found on PATH.",
+            }
+        commands = [
+            [java, "-version"],
+            [java, "--help"],
+            [java, "--help-extra"],
+            [java, "-X"],
+            [java, "-XX:+PrintFlagsFinal", "-version"],
+            [java, "-XX:+UnlockDiagnosticVMOptions", "-XX:+PrintFlagsFinal", "-version"],
+        ]
+    else:
+        return {
+            "ok": False,
+            "language": language,
+            "sections": [],
+            "error": f"Unsupported language: {language}",
+        }
+    sections = []
+    any_success = False
+    for command in commands:
+        try:
+            completed = subprocess.run(
+                command,
+                stdin=subprocess.DEVNULL,
+                capture_output=True,
+                text=True,
+                timeout=30,
+                check=False,
+            )
+            output = (completed.stdout + completed.stderr)[-120_000:]
+            sections.append(
+                {
+                    "command": " ".join(command),
+                    "exitCode": completed.returncode,
+                    "output": output,
+                }
+            )
+            any_success = any_success or completed.returncode == 0
+        except (OSError, subprocess.TimeoutExpired) as exc:
+            sections.append(
+                {
+                    "command": " ".join(command),
+                    "exitCode": None,
+                    "output": f"{type(exc).__name__}: {exc}",
+                }
+            )
+    return {
+        "ok": any_success,
+        "language": language,
+        "sections": sections,
+        "error": "",
+    }
+
+
 def _run_python(source: str) -> dict[str, Any]:
     with tempfile.TemporaryDirectory(prefix="learning-python-") as folder:
         path = Path(folder) / "main.py"
