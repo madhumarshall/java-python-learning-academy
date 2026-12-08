@@ -113,6 +113,8 @@ class LearningAcademyTests(unittest.TestCase):
         try:
             with urllib.request.urlopen(base + "/", timeout=5) as response:
                 self.assertIn("Java + Python Learning Academy", response.read().decode())
+            with urllib.request.urlopen(base + "/static/index.html", timeout=5) as response:
+                self.assertIn("Latest Updates", response.read().decode())
             with urllib.request.urlopen(base + "/api/catalog", timeout=5) as response:
                 catalog = json.loads(response.read())
                 self.assertEqual(

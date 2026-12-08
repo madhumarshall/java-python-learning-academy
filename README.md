@@ -105,6 +105,14 @@ Because JVM flags differ by vendor/build and Python `-X` options differ by
 interpreter release, the academy includes curated production examples and lets
 you inspect the authoritative option inventory from the current machine.
 
+The main menu also provides **Latest Updates**. `--latest` and the browser
+button perform a bounded check of official OpenJDK, JDK early-access, Python
+What's New, Python downloads, and Python documentation pages. Every result
+includes a checked-at time, online/cached/local status, why it matters, and a
+next learning step. Network or TLS failure uses previously fetched official
+page metadata or local source references and never invents a release or
+feature.
+
 Direct commands:
 
 ```powershell
@@ -115,6 +123,7 @@ python C:\Agents\javalearning\javaAndpythonlearning\runManually.py --language py
 python C:\Agents\javalearning\javaAndpythonlearning\runManually.py --doctor
 python C:\Agents\javalearning\javaAndpythonlearning\runManually.py --language java --inspect-flags
 python C:\Agents\javalearning\javaAndpythonlearning\runManually.py --language python --inspect-flags
+python C:\Agents\javalearning\javaAndpythonlearning\runManually.py --latest
 ```
 
 Examples execute only from the built-in catalog. Java execution requires JDK
@@ -167,6 +176,7 @@ The local server uses `127.0.0.1:8765` by default. In the browser:
 - copy process-level command blocks
 - inspect all options exposed by the installed Java/Python runtime
 - execute the example and view stdout/stderr
+- open **Latest Updates** and distinguish online from fallback results
 - select Quit to stop the server
 
 Choose another port or prevent automatic browser launch:
@@ -190,6 +200,7 @@ python -m unittest discover -s C:\Agents\javalearning\javaAndpythonlearning\test
 ## Files
 
 - `catalog.py`: grouped topic curriculum and examples
+- `latest_updates.py`: bounded official-source checks with user-local cache
 - `runtime_tools.py`: bounded Java/Python execution and clipboard support
 - `runManually.py`: terminal navigation
 - `runManuallyUi.py`: local browser launcher

@@ -13,7 +13,10 @@
       <h1>Java + Python Learning Academy</h1>
       <p class="subtitle">Fundamentals → concurrency → runtime → production practice → release timelines</p>
     </div>
-    <button id="quit" class="danger">Quit</button>
+    <nav class="header-actions">
+      <button id="latest">Latest Updates</button>
+      <button id="quit" class="danger">Quit</button>
+    </nav>
   </header>
 
   <main>
@@ -92,6 +95,12 @@
       </section>
     </section>
   </main>
+  <dialog id="latest-dialog">
+    <h2>Latest Updates</h2>
+    <p id="latest-summary" class="subtitle"></p>
+    <div id="latest-results"></div>
+    <button id="latest-close">Close</button>
+  </dialog>
   <div id="toast" role="status"></div>
   <script src="/static/app.js"></script>
 </body>

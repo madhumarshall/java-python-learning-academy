@@ -12,6 +12,7 @@ ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT))
 
 from catalog import LearningCatalog, Topic
+from latest_updates import check_latest_updates, format_latest_updates
 from runtime_tools import copy_text, execute_topic, inspect_process_flags
 
 BACK = "__back__"
@@ -116,6 +117,9 @@ class LearningApp:
         if result["error"]:
             print(paint(result["error"], "red"))
 
+    def latest_updates(self) -> None:
+        print(format_latest_updates(check_latest_updates()))
+
     def topic_screen(self, topic: Topic) -> str:
         while True:
             action = menu(
@@ -210,6 +214,7 @@ class LearningApp:
             selected = menu(
                 "Java + Python Learning Academy",
                 [
+                    ("Latest Updates — official Java and Python references", "latest"),
                     ("Java — fundamentals through advanced Java 27 topics", "java"),
                     ("Python — fundamentals through advanced Python 3.15 topics", "python"),
                     ("Process flags — JVM and Python single/multiple application launch", "flags"),
@@ -219,7 +224,9 @@ class LearningApp:
             )
             if selected == QUIT:
                 return 0
-            if selected == "search":
+            if selected == "latest":
+                self.latest_updates()
+            elif selected == "search":
                 if self.search() == QUIT:
                     return 0
             elif selected == "flags":
@@ -239,12 +246,16 @@ def arguments() -> argparse.ArgumentParser:
     parser.add_argument("--copy", action="store_true")
     parser.add_argument("--doctor", action="store_true")
     parser.add_argument("--inspect-flags", action="store_true")
+    parser.add_argument("--latest", action="store_true", help="Check bounded official Java and Python sources.")
     return parser
 
 
 def main() -> int:
     args = arguments().parse_args()
     app = LearningApp()
+    if args.latest:
+        app.latest_updates()
+        return 0
     if args.doctor:
         import shutil
         print(f"Java topics: {len(app.catalog.topics('java'))}")

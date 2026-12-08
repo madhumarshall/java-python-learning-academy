@@ -9,6 +9,7 @@ from typing import Any
 from urllib.parse import urlparse
 
 from catalog import LearningCatalog
+from latest_updates import check_latest_updates
 from runtime_tools import execute_topic, inspect_process_flags
 
 ROOT = Path(__file__).resolve().parent
@@ -44,6 +45,9 @@ class AcademyHandler(BaseHTTPRequestHandler):
                 200,
                 [topic.to_dict() for topic in self.server.catalog.all_topics],
             )
+            return
+        if path == "/api/latest":
+            self._json(200, check_latest_updates())
             return
         if path == "/" or path == "/index.html":
             self._file(STATIC / "index.html")

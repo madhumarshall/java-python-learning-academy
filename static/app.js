@@ -1,6 +1,9 @@
 const state = { catalog: null, language: "java", group: "", topics: [], index: 0 };
 
 const byId = (id) => document.getElementById(id);
+const escapeHtml = value => String(value ?? "").replace(/[&<>"']/g, char =>
+  ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[char])
+);
 
 async function request(path, options = {}) {
   const response = await fetch(path, options);
@@ -152,6 +155,29 @@ byId("run").onclick = async () => {
 byId("quit").onclick = async () => {
   try { await request("/api/quit", {method: "POST"}); } catch (_) {}
   document.body.innerHTML = "<main style='display:block;padding:10vh;text-align:center'><h1>Academy closed</h1><p>You can close this tab.</p></main>";
+};
+byId("latest-close").onclick = () => byId("latest-dialog").close();
+byId("latest").onclick = async () => {
+  const dialog = byId("latest-dialog");
+  byId("latest-summary").textContent = "Checking a bounded set of official sources…";
+  byId("latest-results").replaceChildren();
+  dialog.showModal();
+  try {
+    const result = await request("/api/latest");
+    byId("latest-summary").textContent =
+      `${result.label} — checked ${result.checked_at}. No release or feature claim is inferred from a failed check.`;
+    byId("latest-results").innerHTML = result.updates.map(item => `
+      <article class="latest-item">
+        <h3>${escapeHtml(item.title)} · ${escapeHtml(item.status)}</h3>
+        <p><strong>What changed:</strong> ${escapeHtml(item.what_changed)}</p>
+        <p><strong>Why it matters:</strong> ${escapeHtml(item.why)}</p>
+        <p><strong>Learn next:</strong> ${escapeHtml(item.learn_next)}</p>
+        <p><a href="${escapeHtml(item.url)}" target="_blank" rel="noreferrer">${escapeHtml(item.url)}</a></p>
+      </article>
+    `).join("");
+  } catch (error) {
+    byId("latest-summary").textContent = `Latest updates unavailable: ${error.message}`;
+  }
 };
 
 start().catch(error => toast(error.message));
